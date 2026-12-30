@@ -5,7 +5,12 @@ fn main() -> io::Result<()> {
     let listener = TcpListener::bind("127.0.0.1:8084").unwrap();
     let (mut stream, address) = listener.accept()?;
     println!("Client connected: {address}");
-    stream.write_all(&x.to_le_bytes())?;
+
+    let mut response = [0u8; 5];
+    response[0]=4;
+    response[1..].copy_from_slice(&x.to_le_bytes());
+    
+    stream.write_all(&response)?;
     Ok(())
 }
 
