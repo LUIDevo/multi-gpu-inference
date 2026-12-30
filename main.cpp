@@ -4,9 +4,12 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+using namespace std;
+
 int main() {
     // creating socket
     int clientSocket = socket(AF_INET, SOCK_STREAM, 0);
+		float w = 2;
 
     // specifying address
     sockaddr_in serverAddress;
@@ -20,6 +23,10 @@ int main() {
     // sending data
     const char* message = "message from worker connection";
     send(clientSocket, message, strlen(message), 0);
+	
+		char buffer[1024] = { 0 };
+    recv(clientSocket, buffer, sizeof(buffer), 0);
+    cout << "Message from client: " << buffer << endl;
 
     // closing socket
     close(clientSocket);

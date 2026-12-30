@@ -1,0 +1,2 @@
+clang++ -std=c++17 -Wall -Wextra -pedantic main.cpp -o gpu-pool
+./gpu-pool
