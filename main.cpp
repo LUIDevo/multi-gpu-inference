@@ -28,11 +28,11 @@ bool receive_exactly(int socket, uint8_t* data, size_t length) {
     return true;
 }
 
-bool write_message(int socket, float value) {
-    uint8_t message[5] = {4};
-    memcpy(message + 1, &value, sizeof(value));
+bool write_message(int socket, const float (&w)[3][4]) {
+    uint8_t message[49] = {48};
+    memcpy(message + 1, w, sizeof(w));
 #if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-    for (size_t i = 0; i < sizeof(value) / 2; ++i)
+    for (size_t i = 0; i < sizeof(w) / 2; ++i)
         swap(message[1 + i], message[4 - i]);
 #endif
     return send_all(socket, message, sizeof(message));
@@ -56,6 +56,7 @@ int main() {
         perror("socket");
         return 1;
     }
+		float w[3][4]={{1.2,1.1,0.9,0.4},{0.2,0.1,1.9,1.4},{0.4,1.3,1.2,3.1}};
 
     sockaddr_in serverAddress{};
     serverAddress.sin_family = AF_INET;
@@ -69,7 +70,7 @@ int main() {
         return 1;
     }
 
-    if (!write_message(clientSocket, 1.5f)) {
+    if (!write_message(clientSocket, w)) {
         cerr << "Failed to send message\n";
         close(clientSocket);
         return 1;
