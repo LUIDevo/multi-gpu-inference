@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <iostream>
 #include <netinet/in.h>
@@ -6,30 +8,80 @@
 
 using namespace std;
 
-int main() {
-    // creating socket
-    int clientSocket = socket(AF_INET, SOCK_STREAM, 0);
-		float w = 2;
+bool send_all(int socket, const uint8_t* data, size_t length) {
+    size_t sent = 0;
+    while (sent < length) {
+        ssize_t count = send(socket, data + sent, length - sent, 0);
+        if (count <= 0) return false;
+        sent += static_cast<size_t>(count);
+    }
+    return true;
+}
 
-    // specifying address
-    sockaddr_in serverAddress;
+bool receive_exactly(int socket, uint8_t* data, size_t length) {
+    size_t received = 0;
+    while (received < length) {
+        ssize_t count = recv(socket, data + received, length - received, 0);
+        if (count <= 0) return false;
+        received += static_cast<size_t>(count);
+    }
+    return true;
+}
+
+bool write_message(int socket, float value) {
+    uint8_t message[5] = {4};
+    memcpy(message + 1, &value, sizeof(value));
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    for (size_t i = 0; i < sizeof(value) / 2; ++i)
+        swap(message[1 + i], message[4 - i]);
+#endif
+    return send_all(socket, message, sizeof(message));
+}
+
+bool read_message(int socket, float& value) {
+    uint8_t message[5];
+    if (!receive_exactly(socket, message, sizeof(message)) || message[0] != 4)
+        return false;
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    for (size_t i = 0; i < sizeof(value) / 2; ++i)
+        swap(message[1 + i], message[4 - i]);
+#endif
+    memcpy(&value, message + 1, sizeof(value));
+    return true;
+}
+
+int main() {
+    int clientSocket = socket(AF_INET, SOCK_STREAM, 0);
+    if (clientSocket < 0) {
+        perror("socket");
+        return 1;
+    }
+
+    sockaddr_in serverAddress{};
     serverAddress.sin_family = AF_INET;
     serverAddress.sin_port = htons(8084);
-    serverAddress.sin_addr.s_addr = INADDR_ANY;
+    serverAddress.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
-    // sending connection request
-    connect(clientSocket, (struct sockaddr*)&serverAddress, sizeof(serverAddress));
+    if (connect(clientSocket, reinterpret_cast<sockaddr*>(&serverAddress),
+                sizeof(serverAddress)) < 0) {
+        perror("connect");
+        close(clientSocket);
+        return 1;
+    }
 
-    // sending data
-    const char* message = "worker";
-    send(clientSocket, message, strlen(message), 0);
-	
-		char buffer[1024] = { 0 };
-    recv(clientSocket, buffer, sizeof(buffer), 0);
-    cout << "Message from client: " << buffer << endl;
+    if (!write_message(clientSocket, 1.5f)) {
+        cerr << "Failed to send message\n";
+        close(clientSocket);
+        return 1;
+    }
 
-    // closing socket
+    float response;
+    if (!read_message(clientSocket, response)) {
+        cerr << "Failed to receive message\n";
+        close(clientSocket);
+        return 1;
+    }
+    cout << "Server sent: " << response << '\n';
     close(clientSocket);
-
     return 0;
 }

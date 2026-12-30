@@ -1,29 +1,30 @@
-use std::{io::{self, Read, Write}, net::{TcpListener, TcpStream}};
+use std::io::{self, Read, Write};
+use std::net::TcpListener;
 
- fn create_message(message: &f32) -> [u8; 5] {
-       let bytes = message.to_le_bytes();
-       let mut response = [0u8; 5];
+fn write_message<W: Write>(writer: &mut W, value: f32) -> io::Result<()> {
+    let mut message = [0u8; 5];
+    message[0] = 4;
+    message[1..].copy_from_slice(&value.to_le_bytes());
+    writer.write_all(&message)
+}
 
-       response[0] = bytes.len() as u8;
-       response[1..].copy_from_slice(&bytes);
-       response
-   }
+fn read_message<R: Read>(reader: &mut R) -> io::Result<f32> {
+    let mut message = [0u8; 5];
+    reader.read_exact(&mut message)?;
+    if message[0] != 4 {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "expected 4-byte f32"));
+    }
+    Ok(f32::from_le_bytes(message[1..].try_into().unwrap()))
+}
 
 fn main() -> io::Result<()> {
-    let x:f32 = 2.0;
-    let listener = TcpListener::bind("127.0.0.1:8084").unwrap();
+    let listener = TcpListener::bind("127.0.0.1:8084")?;
     let (mut stream, address) = listener.accept()?;
     println!("Client connected: {address}");
 
-    let mut buffer = [0u8; 1024];
-    let count = stream.read(&mut buffer).unwrap();
-    let text = std::str::from_utf8(&buffer[..count]).unwrap();
-    println!("{text}");
+    let request = read_message(&mut stream)?;
+    println!("Received from client: {request}");
 
-    let response = create_message(&x);    
-
-    stream.write_all(&response)?;
+    write_message(&mut stream, 2.0)?;
     Ok(())
 }
-
-    // let (mut stream, address) = listener.accept()?;
