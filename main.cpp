@@ -21,7 +21,7 @@ int main() {
     connect(clientSocket, (struct sockaddr*)&serverAddress, sizeof(serverAddress));
 
     // sending data
-    const char* message = "message from worker connection";
+    const char* message = "worker";
     send(clientSocket, message, strlen(message), 0);
 	
 		char buffer[1024] = { 0 };
